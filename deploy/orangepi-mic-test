@@ -1,0 +1,135 @@
+#!/bin/sh
+# Guided local microphone test for the configured Orange Pi desktop.
+set -eu
+case "${1:-}" in
+    --help|-h)
+        echo 'Usage: sudo orangepi-mic-test [--check]'
+        echo 'Shows a countdown, records 8 seconds, plays it back, then restores the tutor.'
+        echo 'Audio stays in memory. --check validates setup without recording.'
+        exit 0 ;;
+    ""|--check) ;;
+    *) echo 'Unknown option. Use --help.' >&2; exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || { echo 'Run: sudo orangepi-mic-test' >&2; exit 1; }
+for command in runuser pactl parec pacat xdpyinfo flock; do
+    command -v "$command" >/dev/null || { echo "Missing command: $command" >&2; exit 1; }
+done
+runuser -u orangepi -- env DISPLAY=:0 XAUTHORITY=/home/orangepi/.Xauthority xdpyinfo >/dev/null 2>&1 ||
+    { echo 'The Orange Pi desktop/display is not ready.' >&2; exit 1; }
+runuser -u orangepi -- env XDG_RUNTIME_DIR=/run/user/1000 pactl list short sources |
+    awk '$2 == "Tutor_USB_Mic" {found=1} END {exit !found}' ||
+    { echo 'USB microphone unavailable. Connect it and wait five seconds.' >&2; exit 1; }
+if [ "${1:-}" = --check ]; then
+    echo 'Display and USB microphone are ready. No audio was recorded.'
+    exit 0
+fi
+exec 9>/run/lock/orangepi-mic-test.lock
+flock -n 9 || { echo 'A microphone test is already running.' >&2; exit 1; }
+resume_tutor=0
+if systemctl is-active --quiet orangepi-tutor; then resume_tutor=1; fi
+cleanup() {
+    if [ "$resume_tutor" = 1 ]; then systemctl start orangepi-tutor; fi
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+systemctl stop orangepi-tutor
+echo 'Watch the Pi display. Speak when it says Speak now.'
+runuser -u orangepi -- env DISPLAY=:0 XAUTHORITY=/home/orangepi/.Xauthority XDG_RUNTIME_DIR=/run/user/1000 SDL_RENDER_DRIVER=software SDL_FRAMEBUFFER_ACCELERATION=0 SDL_AUDIODRIVER=dummy PYGAME_HIDE_SUPPORT_PROMPT=1 PYTHONPATH=/opt/orangepi-tutor /bin/sh -c 'ulimit -c 0; exec /usr/bin/python3 -' <<'PY'
+import os, subprocess, time, threading, math
+from array import array
+from tutor.safety import install_offline_network_guard
+install_offline_network_guard()
+import pygame
+pygame.display.init()
+pygame.font.init()
+screen=pygame.display.set_mode((640,480),pygame.FULLSCREEN)
+pygame.mouse.set_visible(False)
+font=pygame.font.SysFont('DejaVu Sans',36)
+large=pygame.font.SysFont('DejaVu Sans',90)
+small=pygame.font.SysFont('DejaVu Sans',17)
+clock=pygame.time.Clock()
+recording=bytearray()
+recorder=player=None
+
+def draw(label,remaining,level=0):
+    for event in pygame.event.get():
+        if event.type==pygame.QUIT or (event.type==pygame.KEYDOWN and event.key==pygame.K_ESCAPE):
+            raise KeyboardInterrupt
+    screen.fill('#241F19')
+    for text,face,position in [(label,font,(320,150)),(str(remaining),large,(320,250)),('Local microphone test',small,(320,420))]:
+        surface=face.render(text,True,'#C8A268')
+        screen.blit(surface,surface.get_rect(center=position))
+    pygame.draw.rect(screen,'#574936',(120,350,400,14),border_radius=6)
+    pygame.draw.rect(screen,'#A0A17B',(120,350,int(400*min(1,level)),14),border_radius=6)
+    pygame.display.flip()
+    clock.tick(30)
+
+def hold(label,seconds):
+    start=time.monotonic()
+    while time.monotonic()-start<seconds:
+        draw(label,math.ceil(seconds-(time.monotonic()-start)))
+
+try:
+    sources=subprocess.check_output(['pactl','list','short','sources'],text=True)
+    if 'Tutor_USB_Mic' not in sources:
+        raise RuntimeError('USB microphone is unavailable')
+    hold('Get ready',7)
+    recorder=subprocess.Popen(['parec','--raw','--format=s16le','--rate=16000','--channels=1','--latency-msec=40','--device=Tutor_USB_Mic'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    os.set_blocking(recorder.stdout.fileno(),False)
+    start=time.monotonic()
+    level=0
+    while time.monotonic()-start<8:
+        try:
+            chunk=os.read(recorder.stdout.fileno(),8192)
+        except BlockingIOError:
+            chunk=b''
+        if chunk:
+            recording.extend(chunk)
+            samples=array('h',chunk[:len(chunk)//2*2])
+            level=min(1,math.sqrt(sum(s*s for s in samples)/max(1,len(samples)))/2500)
+        else:
+            level*=.9
+        draw('Speak now',math.ceil(8-(time.monotonic()-start)),level)
+    recorder.terminate(); recorder.wait(timeout=2)
+    recorder.stdout.close()
+    recording=recording[:len(recording)//2*2]
+    if len(recording)<16000:
+        raise RuntimeError('Not enough microphone audio received')
+    samples=array('h',recording)
+    rms=math.sqrt(sum(s*s for s in samples)/len(samples))
+    peak=max(abs(s) for s in samples)
+    clipped=sum(abs(s)>32000 for s in samples)
+    print('Captured %.2fs locally: RMS=%.1f, peak=%d, clipped_samples=%d' % (len(recording)/32000,rms,peak,clipped),flush=True)
+    del samples
+    hold('Listen next',2)
+    player=subprocess.Popen(['pacat','--playback','--raw','--format=s16le','--rate=16000','--channels=1','--latency-msec=40'],stdin=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    def feed():
+        try:
+            player.stdin.write(recording)
+            player.stdin.close()
+        except (BrokenPipeError,OSError):
+            pass
+    writer=threading.Thread(target=feed,daemon=True)
+    writer.start()
+    start=time.monotonic()
+    while player.poll() is None:
+        if time.monotonic()-start>13:
+            raise RuntimeError('Playback timed out')
+        draw('Listen',max(0,math.ceil(len(recording)/32000-(time.monotonic()-start))))
+    writer.join(timeout=2)
+    if player.returncode:
+        raise RuntimeError('Playback failed')
+    recording[:]=b'\0'*len(recording)
+    recording.clear()
+    print('Playback finished; in-memory recording discarded.',flush=True)
+    hold('Done',2)
+finally:
+    for process in (recorder,player):
+        if process and process.poll() is None:
+            process.kill(); process.wait()
+    recording[:]=b'\0'*len(recording)
+    recording.clear()
+    pygame.quit()
+PY

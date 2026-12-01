@@ -1,0 +1,15 @@
+#!/bin/sh
+# Wait for the user's X session AND an initialized EWMH window manager.
+# An X server alone is available before XFCE restores its windows and settings.
+set -eu
+while :; do
+    if /usr/bin/xdpyinfo >/dev/null 2>&1; then
+        manager=$(/usr/bin/xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | sed -n 's/.*# \(0x[0-9a-fA-F]*\).*/\1/p')
+        if [ -n "$manager" ] && [ "$manager" != 0x0 ]; then
+            if /usr/bin/xprop -id "$manager" _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -Fq "$manager"; then
+                exit 0
+            fi
+        fi
+    fi
+    sleep 1
+done

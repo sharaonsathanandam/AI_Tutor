@@ -1,0 +1,18 @@
+[Unit]
+Description=Libby local device health sample
+
+[Service]
+Type=oneshot
+User=orangepi
+Group=orangepi
+WorkingDirectory=/opt/orangepi-tutor
+Environment=TUTOR_MONITOR_DIR=/var/lib/orangepi-tutor/monitor
+ExecStart=/opt/orangepi-tutor/live-venv/bin/python -m tutor.monitor --health
+StateDirectory=orangepi-tutor
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+TimeoutStartSec=10

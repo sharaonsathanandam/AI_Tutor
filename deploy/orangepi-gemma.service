@@ -1,0 +1,24 @@
+[Unit]
+Description=Local Gemma 4 E2B conversation model (loopback only)
+After=local-fs.target
+
+[Service]
+User=orangepi
+Group=orangepi
+WorkingDirectory=/opt/orangepi-tutor
+ExecStart=/opt/orangepi-tutor/llama-runtime/llama-b11960/llama-server --model /opt/orangepi-tutor/gemma-model/model.gguf --host 127.0.0.1 --port 8081 --ctx-size 2048 --threads 4 --threads-batch 6 --parallel 1 --n-gpu-layers 0 --reasoning-budget 0 --no-webui --offline --log-disable
+Restart=on-failure
+RestartSec=5
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

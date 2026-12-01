@@ -1,0 +1,26 @@
+[Unit]
+Description=Libby live operations dashboard (read only)
+After=network.target
+
+[Service]
+User=orangepi
+Group=orangepi
+WorkingDirectory=/opt/orangepi-tutor
+Environment=TUTOR_MONITOR_DIR=/var/lib/orangepi-tutor/monitor
+ExecStart=/opt/orangepi-tutor/live-venv/bin/python -m tutor.dashboard --host 0.0.0.0 --port 8091
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=10.0.0.0/24
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=192M
+CPUQuota=25%
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

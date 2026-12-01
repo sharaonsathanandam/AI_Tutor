@@ -1,0 +1,38 @@
+[Unit]
+Description=Little Discoveries (local standby and wake, no Google API)
+After=display-manager.service orangepi-wifi.service orangepi-mic.service
+Wants=orangepi-wifi.service orangepi-mic.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=orangepi
+Group=orangepi
+WorkingDirectory=/opt/orangepi-tutor
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/orangepi/.Xauthority
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=SDL_AUDIODRIVER=dummy
+Environment=SDL_RENDER_DRIVER=software
+Environment=SDL_FRAMEBUFFER_ACCELERATION=0
+Environment=PYGAME_HIDE_SUPPORT_PROMPT=1
+ExecStartPre=/usr/local/bin/orangepi-tutor-wait-display
+TimeoutStartSec=60
+ExecStart=/usr/bin/python3 -m tutor.app --mode standby
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+
+[Install]
+WantedBy=graphical.target

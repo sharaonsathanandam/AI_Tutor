@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orange Pi · Wi-Fi setup</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main class="phone"><header><div class="mark">◉</div><div><span class="eyebrow">ORANGE PI</span><h1>Connect your Wi-Fi</h1></div></header>
+<section class="notice" aria-live="polite"><span class="dot"></span><div><strong id="status-title">Device setup</strong><p id="status">Finding your networks…</p></div></section>
+<section class="card"><div class="section-head"><h2>Nearby networks</h2><button id="refresh" class="quiet" type="button">Refresh</button></div><div id="networks" class="networks"><p class="muted">Scanning…</p></div></section>
+<form id="connect" class="card"><h2>Join a network</h2><label for="ssid">Network name</label><input id="ssid" name="ssid" autocomplete="off" required placeholder="Choose above, or enter a name">
+<label for="security">Security</label><select id="security"><option value="wpa-psk">WPA / WPA2 Personal (most networks)</option><option value="sae">WPA3 Personal only</option><option value="open">Open — no password</option></select>
+<div id="password-group"><label for="password">Wi-Fi password</label><div class="password-row"><input id="password" type="password" autocomplete="off" spellcheck="false"><button id="show-password" class="quiet" type="button" aria-label="Show password">Show</button></div></div>
+<label class="check"><input type="checkbox" id="hidden"> This network is hidden</label>
+<p id="form-error" class="error" role="alert"></p><button id="submit" class="primary" type="submit">Connect to Wi-Fi <span>→</span></button></form>
+<details class="card help"><summary>Connecting to this phone’s hotspot?</summary><p>Enter your phone’s hotspot name and password above. Tap Connect, then leave this page and turn on your phone’s personal hotspot within 30 seconds. The Orange Pi’s display will show the result.</p><p>If it fails, turn your phone’s hotspot off, rejoin the Orange Pi setup Wi-Fi, and try again.</p></details>
+<p class="footnote">Setup works offline. Stay connected if your phone says “No internet.” Passwords are saved only on your Orange Pi. Enterprise login and hotel sign-in pages require additional setup.</p>
+</main></body></html>

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd /opt/orangepi-tutor
+exec /opt/orangepi-tutor/live-venv/bin/python -m tutor.monitor "$@"

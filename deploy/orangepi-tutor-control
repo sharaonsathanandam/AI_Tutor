@@ -1,0 +1,38 @@
+#!/bin/sh
+# Explicit, persistent mode changes; sleep only ends the current conversation.
+set -eu
+action=${1:-status}
+dropin=/etc/systemd/system/orangepi-tutor.service.d/live.conf
+case "$action" in
+    status)
+        if [ -f "$dropin" ]; then
+            echo 'Google Live enabled: connects only after Libby; API usage may be billed.'
+        else
+            echo 'Google Live disabled: local wake and display only.'
+        fi
+        systemctl is-active orangepi-tutor || true
+        ;;
+    enable-live|disable-live|sleep)
+        [ "$(id -u)" = 0 ] || { echo 'Run this command with sudo.' >&2; exit 1; }
+        case "$action" in
+            enable-live)
+                [ "${2:-}" = --allow-billable-api ] || {
+                    echo 'Enabling permits billed API usage. Use enable-live --allow-billable-api.' >&2
+                    exit 1
+                }
+                [ -s /etc/orangepi-tutor/google.env ] || { echo 'Google credential is missing.' >&2; exit 1; }
+                [ ! -f /etc/systemd/system/orangepi-tutor.service.d/offline.conf ] || {
+                    echo 'Run deploy/install-live.sh to migrate the offline installation first.' >&2; exit 1;
+                }
+                install -d -m 0755 /etc/systemd/system/orangepi-tutor.service.d
+                install -m 0644 /opt/orangepi-tutor/deploy/orangepi-tutor-live.conf "$dropin"
+                ;;
+            disable-live) rm -f "$dropin" ;;
+        esac
+        systemctl daemon-reload
+        systemctl restart orangepi-tutor
+        sync
+        "$0" status
+        ;;
+    *) echo 'Usage: orangepi-tutor-control {status|sleep|disable-live|enable-live --allow-billable-api}' >&2; exit 2 ;;
+esac

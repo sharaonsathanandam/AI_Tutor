@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Orange Pi Network Status
+Comment=Show the connected Wi-Fi network in the top-right corner
+Exec=/usr/local/bin/orangepi-network-badge
+Terminal=false
+Categories=Network;
+X-GNOME-Autostart-enabled=true

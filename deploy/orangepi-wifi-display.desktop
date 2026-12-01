@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Orange Pi Wi-Fi Setup
+Comment=Show phone setup instructions and Wi-Fi connection status
+Exec=/usr/local/bin/orangepi-wifi-display
+Terminal=false
+Categories=Network;
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,4 @@
+# Optional; installing this does not enable live requests.
+google-genai==2.33.0
+psycopg[binary]==3.3.8
+Pillow==11.1.0
